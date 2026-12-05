@@ -1,8 +1,6 @@
 'use client'
 
-import { ArrowLeft, Mail, Lock, User } from 'lucide-react'
-import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { Mail, Lock, User } from 'lucide-react'
 
 type AuthLayoutProps = { title: string; subtitle: string; children: React.ReactNode }
 
@@ -11,18 +9,12 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
         <div className="surface p-8 mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-primary font-semibold text-sm mb-6 hover:opacity-80 transition-opacity">
-            <ArrowLeft size={16} strokeWidth={1.6} /> Back to MoneyFlow
-          </Link>
           <div className="mb-2">
             <div className="text-primary font-semibold text-xs tracking-wider uppercase mb-1">MoneyFlow / Auth</div>
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             <p className="text-muted-foreground text-sm mt-1">{subtitle}</p>
           </div>
           <div className="mt-8">{children}</div>
-        </div>
-        <div className="text-center text-muted-foreground text-sm">
-          MoneyFlow — frontend demo. No real backend or database.
         </div>
       </div>
     </div>
