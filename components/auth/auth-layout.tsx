@@ -6,15 +6,43 @@ type AuthLayoutProps = { title: string; subtitle: string; children: React.ReactN
 
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-md">
-        <div className="surface p-8 mb-8">
-          <div className="mb-2">
-            <div className="text-primary font-semibold text-xs tracking-wider uppercase mb-1">MoneyFlow / Auth</div>
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-muted-foreground text-sm mt-1">{subtitle}</p>
+    <div className="relative min-h-screen overflow-hidden bg-background">
+      <img
+        src="/auth-finance.svg"
+        alt="Illustration of a personal finance dashboard with a cash flow chart, spending breakdown, and monthly budgets"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0f2d20]/92 via-[#0f2d20]/60 to-[#0f2d20]/30" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0f2d20]/50 via-transparent to-[#0f2d20]/20" />
+
+      <div className="relative z-10 flex min-h-screen flex-col justify-between gap-8 p-6 text-white sm:p-8 lg:p-12">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-white/15 backdrop-blur-sm">
+            <span className="h-3 w-3 rounded-full bg-[#5dbb93]" />
+          </span>
+          <span className="text-lg font-semibold tracking-tight">moneyflow</span>
+        </div>
+        <div className="hidden max-w-sm xl:block">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Your money, in focus</p>
+          <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight">
+            Every dollar has a story. Understand yours.
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-white/75">
+            Track income and expenses, set monthly budgets, and see where your money goes — all in one calm place.
+          </p>
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4 py-16">
+        <div className="pointer-events-auto w-full max-w-md">
+          <div className="surface p-8 shadow-2xl">
+            <div className="mb-2">
+              <div className="text-primary font-semibold text-xs tracking-wider uppercase mb-1">MoneyFlow / Auth</div>
+              <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+              <p className="text-muted-foreground text-sm mt-1">{subtitle}</p>
+            </div>
+            <div className="mt-8">{children}</div>
           </div>
-          <div className="mt-8">{children}</div>
         </div>
       </div>
     </div>
