@@ -3,6 +3,7 @@
 import { AuthProvider, useAuth } from '@/components/auth/auth-context'
 import FinanceApp from '@/components/moneyflow/finance-app'
 import AuthPage from '@/components/auth/auth-page'
+import { initialFinanceState } from '@/lib/finance-data'
 import { Loader2 } from 'lucide-react'
 
 function AppShell() {
@@ -23,7 +24,12 @@ function AppShell() {
     return <AuthPage />
   }
 
-  return <FinanceApp initialState={{ profile: { name: user.name, email: user.email, currency: 'USD', dateFormat: 'MMM d, yyyy', language: 'English', theme: 'Light' }, budgets: [], transactions: [] }} asOfDate={new Date().toISOString().slice(0, 10)} />
+  const initialState = {
+    ...initialFinanceState,
+    profile: { ...initialFinanceState.profile, name: user.name, email: user.email },
+  }
+
+  return <FinanceApp key={user.id} userId={user.id} initialState={initialState} asOfDate={new Date().toISOString().slice(0, 10)} />
 }
 
 export default function Page() {

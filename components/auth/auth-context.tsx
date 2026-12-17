@@ -31,31 +31,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false)
   }, [])
 
-  const login = async (email: string, password: string) => {
-    setIsLoading(true)
+  const login = async (email: string, _password: string) => {
     await delay(800)
     const nextUser: AuthUser = { id: `u_${Math.random().toString(36).slice(2)}`, name: email.split('@')[0], email, provider: 'email' }
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser))
     setUser(nextUser)
-    setIsLoading(false)
   }
 
-  const signup = async (name: string, email: string, password: string) => {
-    setIsLoading(true)
+  const signup = async (name: string, email: string, _password: string) => {
     await delay(800)
     const nextUser: AuthUser = { id: `u_${Math.random().toString(36).slice(2)}`, name, email, provider: 'email' }
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser))
     setUser(nextUser)
-    setIsLoading(false)
   }
 
   const loginWithGoogle = async () => {
-    setIsLoading(true)
     await delay(1000)
     const nextUser: AuthUser = { id: `u_google_${Math.random().toString(36).slice(2)}`, name: 'Google User', email: 'user@gmail.com', avatar: 'https://ui-avatars.com/api/?name=Google+User&background=168763&color=fff', provider: 'google' }
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser))
     setUser(nextUser)
-    setIsLoading(false)
   }
 
   const logout = () => {

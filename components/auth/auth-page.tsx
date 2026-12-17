@@ -21,7 +21,8 @@ const signupSchema = z.object({
 
 export default function AuthPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const { login, signup, loginWithGoogle, isLoading } = useAuth()
+  const [pending, setPending] = useState(false)
+  const { login, signup, loginWithGoogle } = useAuth()
 
   const loginForm = useForm<z.infer<typeof credentialsSchema>>({
     resolver: zodResolver(credentialsSchema),
@@ -34,11 +35,18 @@ export default function AuthPage() {
   })
 
   const handleLogin = async (data: z.infer<typeof credentialsSchema>) => {
-    await login(data.email, data.password)
+    setPending(true)
+    try { await login(data.email, data.password) } finally { setPending(false) }
   }
 
   const handleSignup = async (data: z.infer<typeof signupSchema>) => {
-    await signup(data.name, data.email, data.password)
+    setPending(true)
+    try { await signup(data.name, data.email, data.password) } finally { setPending(false) }
+  }
+
+  const handleGoogle = async () => {
+    setPending(true)
+    try { await loginWithGoogle() } finally { setPending(false) }
   }
 
   const title = mode === 'login' ? 'Welcome back' : 'Create account'
@@ -78,11 +86,11 @@ export default function AuthPage() {
             />
             {loginForm.formState.errors.password && <p className="text-destructive text-xs mt-1">{loginForm.formState.errors.password.message}</p>}
           </div>
-          <button type="submit" disabled={isLoading} className="w-full button button-primary">
-            {isLoading ? 'Signing in…' : 'Sign in'}
+          <button type="submit" disabled={pending} className="w-full button button-primary">
+            {pending ? 'Signing in…' : 'Sign in'}
           </button>
           <Divider text="Or continue with" />
-          <SocialButton onClick={loginWithGoogle} disabled={isLoading} label="Continue with Google" icon={<GoogleIcon />} />
+          <SocialButton onClick={handleGoogle} disabled={pending} label="Continue with Google" icon={<GoogleIcon />} />
         </form>
       ) : (
         <form onSubmit={signupForm.handleSubmit(handleSignup)} className="space-y-5">
@@ -131,11 +139,11 @@ export default function AuthPage() {
             />
             {signupForm.formState.errors.password && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.password.message}</p>}
           </div>
-          <button type="submit" disabled={isLoading} className="w-full button button-primary">
-            {isLoading ? 'Creating account…' : 'Create account'}
+          <button type="submit" disabled={pending} className="w-full button button-primary">
+            {pending ? 'Creating account…' : 'Create account'}
           </button>
           <Divider text="Or continue with" />
-          <SocialButton onClick={loginWithGoogle} disabled={isLoading} label="Continue with Google" icon={<GoogleIcon />} />
+          <SocialButton onClick={handleGoogle} disabled={pending} label="Continue with Google" icon={<GoogleIcon />} />
         </form>
       )}
       <AuthModeToggle mode={mode} setMode={setMode} />

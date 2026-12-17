@@ -1,7 +1,9 @@
 export type TransactionType = 'income' | 'expense'
 export type Transaction = { id: string; title: string; category: string; date: string; amount: number; type: TransactionType; description?: string }
 export type Budget = { id: string; category: string; limit: number }
-export type FinanceState = { transactions: Transaction[]; budgets: Budget[]; profile: { name: string; email: string; currency: string; dateFormat: string; language: string; theme: string } }
+export type NotificationType = 'income' | 'expense' | 'info'
+export type Notification = { id: string; title: string; message: string; type: NotificationType; date: string; read: boolean }
+export type FinanceState = { transactions: Transaction[]; budgets: Budget[]; notifications: Notification[]; profile: { name: string; email: string; currency: string; dateFormat: string; language: string; theme: string } }
 
 const today = new Date()
 const month = today.getUTCMonth()
@@ -14,6 +16,12 @@ export const initialFinanceState: FinanceState = {
     { id: 'b1', category: 'Housing', limit: 1800 }, { id: 'b2', category: 'Food & dining', limit: 650 },
     { id: 'b3', category: 'Shopping', limit: 400 }, { id: 'b4', category: 'Transportation', limit: 320 },
     { id: 'b5', category: 'Entertainment', limit: 220 }, { id: 'b6', category: 'Health', limit: 180 },
+  ],
+  notifications: [
+    { id: 'n1', title: 'Monthly salary deposited', message: 'Your salary of $5,200.00 has been credited to your account.', type: 'income', date: new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10), read: false },
+    { id: 'n2', title: 'Apartment rent due', message: 'Rent of $1,650.00 is scheduled for tomorrow.', type: 'expense', date: new Date(Date.UTC(year, month, 2)).toISOString().slice(0, 10), read: false },
+    { id: 'n3', title: 'Budget alert: Food & dining', message: 'You have spent 85% of your monthly Food & dining budget.', type: 'info', date: new Date(Date.UTC(year, month, 4)).toISOString().slice(0, 10), read: true },
+    { id: 'n4', title: 'Freelance payment received', message: '$680.00 received from Web Design Co.', type: 'income', date: new Date(Date.UTC(year, month, 5)).toISOString().slice(0, 10), read: true },
   ],
   transactions: [
     { id: 't1', title: 'Monthly salary', category: 'Salary', date: date(1), amount: 5200, type: 'income' },
@@ -41,6 +49,18 @@ export const initialFinanceState: FinanceState = {
 
 export const categories = ['Housing', 'Food & dining', 'Shopping', 'Transportation', 'Entertainment', 'Health', 'Utilities', 'Salary', 'Side income', 'Other']
 export const currencySymbol = (currency: string) => ({ USD: '$', EUR: '€', GBP: '£', CAD: 'CA$', AUD: 'A$' }[currency] || '$')
+export const localeForLanguage = (language: string) => ({ English: 'en-US', 'Español': 'es-ES', 'Français': 'fr-FR' }[language] || 'en-US')
+export const formatDisplayDate = (iso: string, dateFormat = 'MMM d, yyyy', language = 'English') => {
+  const date = new Date(`${iso}T12:00:00`)
+  if (dateFormat === 'MM/dd/yyyy' || dateFormat === 'dd/MM/yyyy') {
+    const mm = String(date.getMonth() + 1).padStart(2, '0')
+    const dd = String(date.getDate()).padStart(2, '0')
+    return dateFormat === 'MM/dd/yyyy' ? `${mm}/${dd}/${date.getFullYear()}` : `${dd}/${mm}/${date.getFullYear()}`
+  }
+  return new Intl.DateTimeFormat(localeForLanguage(language), { month: 'short', day: 'numeric', year: 'numeric' }).format(date)
+}
+export const formatShortDate = (iso: string, language = 'English') => new Intl.DateTimeFormat(localeForLanguage(language), { month: 'short', day: 'numeric' }).format(new Date(`${iso}T12:00:00`))
+export const formatLongDate = (iso: string, language = 'English') => new Intl.DateTimeFormat(localeForLanguage(language), { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${iso}T12:00:00`))
 export const money = (amount: number, currency = 'USD') => `${currencySymbol(currency)}${Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 export const currentMonthTransactions = (transactions: Transaction[], asOfDate = new Date().toISOString().slice(0, 10)) => { const [currentYear, currentMonth] = asOfDate.split('-').map(Number); return transactions.filter(t => { const [year, month] = t.date.split('-').map(Number); return month === currentMonth && year === currentYear }) }
 export const totals = (transactions: Transaction[]) => transactions.reduce((a, t) => { a[t.type] += t.amount; return a }, { income: 0, expense: 0 })

@@ -11,6 +11,7 @@ A responsive personal-finance frontend demo built on Next.js, React, and TypeScr
 - **Analytics** — Income vs. expenses over time and category breakdown charts.
 - **Calendar** — View transactions by day on a monthly financial calendar.
 - **Settings** — Edit profile name/email, currency, date format, language, and theme. Export transactions to CSV or reset to sample data.
+- **Notifications** — Browse account activity, mark notifications as read, and delete them. The bell in the top bar shows an unread indicator.
 - **Sign out** — Available from the sidebar profile row.
 
 ## Requirements
@@ -37,7 +38,7 @@ pnpm start
 
 ## Demo data
 
-Transactions, budgets, preferences, and the auth session are sample data stored in this browser's `localStorage`. Use **Settings → Reset data** to restore the original sample finance data, and **Sign out** to clear the auth session. This demo has no authentication backend, bank connection, server, database, or real financial data access.
+Transactions, budgets, notifications, preferences, and the auth session are sample data stored in this browser's `localStorage`. Each signed-in user gets their own finance data key (`moneyflow-finance-v2:<userId>`), starting from the sample dataset. Use **Settings → Reset data** to restore the original sample finance data, and **Sign out** to clear the auth session. This demo has no authentication backend, bank connection, server, database, or real financial data access.
 
 ## Auth flow
 

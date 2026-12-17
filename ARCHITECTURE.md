@@ -21,13 +21,17 @@ The original request mentioned Vite and React Router as options. The active proj
 app/
   globals.css                  # Theme tokens, component styles, and responsive rules
   layout.tsx                   # Metadata, viewport, Geist font setup, root document
-  page.tsx                     # Imports the MoneyFlow application
+  page.tsx                     # Auth gate: shows AuthPage or FinanceApp per session
 components/
+  auth/
+    auth-context.tsx           # Fake auth provider persisted in localStorage
+    auth-page.tsx              # Login/signup forms with Zod validation
+    auth-layout.tsx            # Shared auth layout and form primitives
   moneyflow/
     finance-app.tsx            # Shared state, interactions, page views, dialogs, charts
 lib/
-  finance-data.ts              # Finance types, sample data, currency and calculations
-  finance-storage.ts           # Browser persistence adapter behind load/save functions
+  finance-data.ts              # Finance types, sample data, currency/date/calculation helpers
+  finance-storage.ts           # Per-user browser persistence adapter
 README.md                      # Setup and demo data instructions
 ARCHITECTURE.md                # This implementation reference
 ```
@@ -60,7 +64,7 @@ The root route `/` hosts the single-page finance interface. The sidebar's select
 
 ## 6. State and persistence
 
-`FinanceApp` initializes with `initialFinanceState`. After mount it reads the `moneyflow-finance-v1` localStorage key and restores saved transactions, budgets, and profile preferences. All writes flow through `persist(nextState)`, which updates React state and serializes the complete state to the same key. The profile form has an editable draft; saving commits it together with finance state. `Reset sample data` asks for confirmation and restores the initial state.
+`FinanceApp` initializes with the user-scoped sample state (sample transactions, budgets, and notifications with the signed-in user's profile). After mount it reads the per-user `moneyflow-finance-v2:<userId>` localStorage key and restores saved transactions, budgets, notifications, and profile preferences. All writes flow through `persist(nextState)`, which updates React state and serializes the complete state to the same key. The profile form has an editable draft; saving commits it together with finance state. `Reset sample data` asks for confirmation and restores the initial sample state. Currency, date format, language, and theme preferences are applied across views (currency symbols, date formatting/locale, and the dark theme).
 
 This persistence is local to one browser and is not secure storage. Never use it for bank credentials, authentication tokens, or sensitive financial account details. Storage read/write failures are handled as user-visible status messages.
 

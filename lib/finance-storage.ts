@@ -1,16 +1,18 @@
 import type { FinanceState } from './finance-data'
 
-const STORAGE_KEY = 'moneyflow-finance-v1'
+const STORAGE_PREFIX = 'moneyflow-finance-v2'
 
-export function loadFinanceState(): FinanceState | null {
+const storageKey = (userId: string) => `${STORAGE_PREFIX}:${userId}`
+
+export function loadFinanceState(userId: string): FinanceState | null {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY)
+    const value = window.localStorage.getItem(storageKey(userId))
     return value ? (JSON.parse(value) as FinanceState) : null
   } catch {
     return null
   }
 }
 
-export function saveFinanceState(state: FinanceState): void {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+export function saveFinanceState(userId: string, state: FinanceState): void {
+  window.localStorage.setItem(storageKey(userId), JSON.stringify(state))
 }
