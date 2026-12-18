@@ -8,7 +8,6 @@ import { Mail, Lock, User } from "lucide-react";
 import { useAuth } from "./auth-context";
 import {
   AuthLayout,
-  FormField,
   SocialButton,
   GoogleIcon,
   Divider,
@@ -90,6 +89,8 @@ export default function AuthPage() {
             <input
               id="email"
               type="email"
+              autoComplete="email"
+              aria-label="Email address"
               placeholder="you@email.com"
               {...loginForm.register("email")}
               className="w-full h-10 border border-border rounded-lg bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
@@ -109,6 +110,8 @@ export default function AuthPage() {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
+              aria-label="Password"
               placeholder="••••••••"
               {...loginForm.register("password")}
               className="w-full h-10 border border-border rounded-lg bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
@@ -148,6 +151,8 @@ export default function AuthPage() {
             <input
               id="name"
               type="text"
+              autoComplete="name"
+              aria-label="Full name"
               placeholder="Alex Morgan"
               {...signupForm.register("name")}
               className="w-full h-10 border border-border rounded-lg bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
@@ -167,6 +172,8 @@ export default function AuthPage() {
             <input
               id="email"
               type="email"
+              autoComplete="email"
+              aria-label="Email address"
               placeholder="you@email.com"
               {...signupForm.register("email")}
               className="w-full h-10 border border-border rounded-lg bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
@@ -186,6 +193,8 @@ export default function AuthPage() {
             <input
               id="password"
               type="password"
+              autoComplete="new-password"
+              aria-label="Password"
               placeholder="••••••••"
               {...signupForm.register("password")}
               className="w-full h-10 border border-border rounded-lg bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"

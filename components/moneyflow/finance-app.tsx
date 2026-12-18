@@ -21,18 +21,15 @@ import {
 import {
   Activity,
   ArrowDownLeft,
-  ArrowDownRight,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bell,
   CalendarDays,
   Check,
-  ChevronDown,
   CreditCard,
   Download,
   FileChartColumnIncreasing,
-  Home,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -67,13 +64,13 @@ import {
   formatDisplayDate,
   formatLongDate,
   formatShortDate,
+  localDateISO,
   localeForLanguage,
   money,
   spentByCategory,
   totals,
   type Budget,
   type FinanceState,
-  type Notification,
   type Transaction,
 } from "@/lib/finance-data";
 import { loadFinanceState, saveFinanceState } from "@/lib/finance-storage";
@@ -103,17 +100,25 @@ const categoryIcons: Record<string, LucideIcon> = {
 const chartColors = ["#168763", "#e4ad62", "#79827a"];
 const transactionSchema = z.object({
   title: z.string().trim().min(2, "Add a transaction name"),
-  amount: z.coerce.number().positive("Enter an amount greater than zero"),
+  amount: z.coerce
+    .number()
+    .finite("Enter a valid amount")
+    .positive("Enter an amount greater than zero"),
   type: z.enum(["income", "expense"]),
   category: z.string().min(1, "Choose a category"),
-  date: z.string().min(1, "Choose a date"),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date"),
   description: z.string().optional(),
 });
 type TransactionFormInput = z.input<typeof transactionSchema>;
 type TransactionForm = z.output<typeof transactionSchema>;
 const budgetSchema = z.object({
   category: z.string().min(1, "Choose a category"),
-  limit: z.coerce.number().positive("Set a limit greater than zero"),
+  limit: z.coerce
+    .number()
+    .finite("Enter a valid limit")
+    .positive("Set a limit greater than zero"),
 });
 type BudgetFormInput = z.input<typeof budgetSchema>;
 type BudgetForm = z.output<typeof budgetSchema>;
@@ -125,11 +130,6 @@ type PageName =
   | "Calendar"
   | "Settings"
   | "Notifications";
-const monthLabel = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-}).format(new Date());
-
 function IconButton({
   children,
   label,
@@ -204,11 +204,14 @@ function SectionHeading({
   );
 }
 function Progress({ value, tone = "green" }: { value: number; tone?: string }) {
+  const width = Number.isFinite(value)
+    ? Math.min(Math.max(value, 0), 100)
+    : 0;
   return (
     <div className="progress-track">
       <div
         className={`progress-fill ${tone}`}
-        style={{ width: `${Math.min(value, 100)}%` }}
+        style={{ width: `${width}%` }}
       />
     </div>
   );
@@ -239,9 +242,10 @@ export default function FinanceApp({
   const [budgetModal, setBudgetModal] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
-  const [calendarDate, setCalendarDate] = useState(
-    () => new Date(`${asOfDate}T00:00:00Z`),
-  );
+  const [calendarDate, setCalendarDate] = useState(() => {
+    const [year, month] = asOfDate.split("-").map(Number);
+    return new Date(year, (month || 1) - 1, 1);
+  });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [settings, setSettings] = useState(initialState.profile);
   const [query, setQuery] = useState("");
@@ -296,11 +300,13 @@ export default function FinanceApp({
         color: chartColors[i % chartColors.length],
       }));
   }, [current]);
+  const searchTerm = search.trim().toLowerCase();
   const filteredTransactions = state.transactions
     .filter(
       (t) =>
-        t.title.toLowerCase().includes(search.toLowerCase()) ||
-        t.category.toLowerCase().includes(search.toLowerCase()),
+        t.title.toLowerCase().includes(searchTerm) ||
+        t.category.toLowerCase().includes(searchTerm) ||
+        (t.description ?? "").toLowerCase().includes(searchTerm),
     )
     .filter((t) => filter === "All types" || t.type === filter.toLowerCase())
     .filter(
@@ -310,19 +316,19 @@ export default function FinanceApp({
     .filter((t) => {
       if (dateRange === "All dates") return true;
       const value = new Date(`${t.date}T12:00:00`);
-      const today = new Date();
+      const reference = new Date(`${asOfDate}T12:00:00`);
       if (dateRange === "This month")
         return (
-          value.getMonth() === today.getMonth() &&
-          value.getFullYear() === today.getFullYear()
+          value.getMonth() === reference.getMonth() &&
+          value.getFullYear() === reference.getFullYear()
         );
       if (dateRange === "This year")
-        return value.getFullYear() === today.getFullYear();
-      const cutoff = new Date(today);
+        return value.getFullYear() === reference.getFullYear();
+      const cutoff = new Date(reference);
       cutoff.setDate(
         cutoff.getDate() - (dateRange === "Last 30 days" ? 30 : 90),
       );
-      return value >= cutoff && value <= today;
+      return value >= cutoff && value <= reference;
     })
     .sort((a, b) =>
       sortBy === "Oldest first"
@@ -336,9 +342,7 @@ export default function FinanceApp({
   const showToast = (message: string) => setToast(message);
   const openTransaction = (transaction?: Transaction, date?: string) => {
     setEditing(transaction || null);
-    setTransactionDate(
-      transaction?.date || date || new Date().toISOString().slice(0, 10),
-    );
+    setTransactionDate(transaction?.date || date || asOfDate);
     setTransactionModal(true);
   };
   const removeTransaction = (id: string) => {
@@ -368,7 +372,10 @@ export default function FinanceApp({
       ? state.budgets.map((b) =>
           b.id === editingBudget.id ? { ...b, ...data } : b,
         )
-      : [...state.budgets, { ...data, id: crypto.randomUUID() }];
+      : [
+          ...state.budgets.filter((b) => b.category !== data.category),
+          { ...data, id: crypto.randomUUID() },
+        ];
     persist({ ...state, budgets: next });
     setBudgetModal(false);
     setEditingBudget(null);
@@ -407,32 +414,35 @@ export default function FinanceApp({
     setSortBy("Newest first");
   };
   const exportCsv = () => {
+    // Spreadsheet apps treat cells starting with these characters as formulas.
+    const safeCell = (value: string) =>
+      /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
     const rows = [
       ["Name", "Category", "Date", "Type", "Amount"],
       ...state.transactions.map((t) => [
-        t.title,
-        t.category,
+        safeCell(t.title),
+        safeCell(t.category),
         t.date,
         t.type,
         t.amount.toString(),
       ]),
     ];
-    const blob = new Blob(
-      [
-        rows
-          .map((row) =>
-            row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","),
-          )
-          .join("\n"),
-      ],
-      { type: "text/csv" },
-    );
+    const csv = rows
+      .map((row) =>
+        row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","),
+      )
+      .join("\n");
+    const blob = new Blob([`\ufeff${csv}`], {
+      type: "text/csv;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "moneyflow-transactions.csv";
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(url);
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
     showToast("Transactions exported");
   };
   const resetData = () => {
@@ -445,7 +455,13 @@ export default function FinanceApp({
   };
   const saveProfile = (event: FormEvent) => {
     event.preventDefault();
-    persist({ ...state, profile: settings });
+    const name = settings.name.trim();
+    const email = settings.email.trim();
+    if (!name || !email) {
+      showToast("Name and email cannot be empty");
+      return;
+    }
+    persist({ ...state, profile: { ...settings, name, email } });
     showToast("Preferences saved");
   };
   const monthChange = (offset: number) => {
@@ -722,14 +738,28 @@ function Dashboard({
   openTransaction: () => void;
   navigate: (p: PageName) => void;
 }) {
-  const monthSeries = [
-    { day: "Jul", income: 4500, expense: 2920 },
-    { day: "Aug", income: 4800, expense: 3140 },
-    { day: "Sep", income: 4700, expense: 2780 },
-    { day: "Oct", income: 5100, expense: 3500 },
-    { day: "Nov", income: 5000, expense: 3180 },
-    { day: "Dec", income: 5400, expense: 3450 },
+  const monthlyMock = [
+    { income: 4500, expense: 2920 },
+    { income: 4800, expense: 3140 },
+    { income: 4700, expense: 2780 },
+    { income: 5100, expense: 3500 },
+    { income: 5000, expense: 3180 },
+    { income: 5400, expense: 3450 },
+    { income: 5200, expense: 3150 },
+    { income: 5600, expense: 3510 },
+    { income: 5300, expense: 3200 },
+    { income: 5700, expense: 3480 },
+    { income: 5500, expense: 3300 },
+    { income: 5880, expense: 3590 },
   ];
+  const [refYear, refMonth] = asOfDate.split("-").map(Number);
+  const buildMonths = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      day: new Intl.DateTimeFormat("en-US", { month: "short" }).format(
+        new Date(refYear, (refMonth || 1) - 1 - (count - 1 - i), 1),
+      ),
+      ...monthlyMock[(12 - count + i) % 12],
+    }));
   const daySeries = [
     { day: "01", income: 680, expense: 380 },
     { day: "04", income: 520, expense: 290 },
@@ -744,17 +774,11 @@ function Dashboard({
   ];
   const balanceData =
     period === "Last 7 days"
-      ? daySeries.slice(-3)
+      ? daySeries.slice(-7)
       : period === "Last 6 months"
-        ? monthSeries
+        ? buildMonths(6)
         : period === "Last 12 months"
-          ? [
-              ...monthSeries,
-              ...monthSeries.map((item, i) => ({
-                ...item,
-                day: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
-              })),
-            ]
+          ? buildMonths(12)
           : daySeries;
   const avgBudget = state.budgets.reduce((sum, b) => sum + b.limit, 0);
   const expenseByCategory = spentByCategory(current);
@@ -762,6 +786,10 @@ function Dashboard({
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5);
   const savings = monthTotals.income - monthTotals.expense;
+  const savingsRate = monthTotals.income
+    ? Math.round((savings / monthTotals.income) * 100)
+    : 0;
+  const topCategory = categoryData[0]?.name;
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -1054,14 +1082,18 @@ function Dashboard({
           <Sparkles size={18} />
         </div>
         <div>
-          <strong>A good month is taking shape</strong>
+          <strong>
+            {savings >= 0
+              ? "A good month is taking shape"
+              : "Spending is ahead of income"}
+          </strong>
           <p>
-            You&apos;ve saved{" "}
-            {monthTotals.income
-              ? Math.max(0, Math.round((savings / monthTotals.income) * 100))
-              : 0}
-            % of your income so far. Your food spending is your biggest
-            opportunity to save.
+            {savings >= 0
+              ? `You've saved ${Math.max(0, savingsRate)}% of your income so far.`
+              : `You've spent ${money(-savings, state.profile.currency)} more than your income so far.`}
+            {topCategory
+              ? ` ${topCategory} is your biggest expense category this month — a good place to look for savings.`
+              : ""}
           </p>
         </div>
         <button
@@ -1106,8 +1138,8 @@ function StatCard({
       </div>
       <strong className="stat-value">{value}</strong>
       <div className="stat-bottom">
-        <span className={down ? "positive" : "positive"}>
-          <TrendingUp size={13} />
+        <span className="positive">
+          {down ? <TrendingDown size={13} /> : <TrendingUp size={13} />}
           {trend}
         </span>
         <small>{note}</small>
@@ -1196,9 +1228,10 @@ function TransactionsPage({
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(transactions.length / pageSize));
+  const safePage = Math.min(currentPage, pageCount);
   const visibleTransactions = transactions.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
   );
   useEffect(
     () => setCurrentPage(1),
@@ -1357,25 +1390,25 @@ function TransactionsPage({
           <span>
             Showing{" "}
             <strong>
-              {transactions.length ? (currentPage - 1) * pageSize + 1 : 0}–
-              {Math.min(currentPage * pageSize, transactions.length)}
+              {transactions.length ? (safePage - 1) * pageSize + 1 : 0}–
+              {Math.min(safePage * pageSize, transactions.length)}
             </strong>{" "}
             of {transactions.length} transactions
           </span>
           <div className="pagination">
             <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(currentPage - 1)}
+              disabled={safePage === 1}
+              onClick={() => setCurrentPage(safePage - 1)}
               aria-label="Previous page"
             >
               ‹
             </button>
             <span>
-              Page {currentPage} of {pageCount}
+              Page {safePage} of {pageCount}
             </span>
             <button
-              disabled={currentPage === pageCount}
-              onClick={() => setCurrentPage(currentPage + 1)}
+              disabled={safePage === pageCount}
+              onClick={() => setCurrentPage(safePage + 1)}
               aria-label="Next page"
             >
               ›
@@ -1417,6 +1450,10 @@ function BudgetsPage({
   openBudget: (budget?: Budget) => void;
   removeBudget: (id: string) => void;
 }) {
+  const monthLabel = new Intl.DateTimeFormat(
+    localeForLanguage(state.profile.language),
+    { month: "long", year: "numeric" },
+  ).format(new Date());
   const spent = spentByCategory(monthTransactions);
   const totalLimit = state.budgets.reduce((a, b) => a + b.limit, 0);
   const totalSpent = state.budgets.reduce(
@@ -1465,14 +1502,7 @@ function BudgetsPage({
         {state.budgets.map((b) => {
           const value = spent[b.category] || 0;
           const percent = Math.round((value / b.limit) * 100);
-          const tone =
-            percent > 100
-              ? "red"
-              : percent > 90
-                ? "red"
-                : percent >= 70
-                  ? "amber"
-                  : "green";
+          const tone = percent > 90 ? "red" : percent >= 70 ? "amber" : "green";
           return (
             <Surface className="budget-card" key={b.id}>
               <div className="budget-card-head">
@@ -1569,6 +1599,11 @@ function AnalyticsPage({
   }[];
 }) {
   const totalsNow = totals(current);
+  const savingsRate = totalsNow.income
+    ? Math.round(
+        ((totalsNow.income - totalsNow.expense) / totalsNow.income) * 100,
+      )
+    : 0;
   const data = [
     { month: "Jan", income: 4500, expenses: 2920, savings: 35 },
     { month: "Feb", income: 4800, expenses: 3140, savings: 34 },
@@ -1628,7 +1663,7 @@ function AnalyticsPage({
         />
         <SummaryCard
           label="Savings rate"
-          value={`${totalsNow.income ? Math.round(((totalsNow.income - totalsNow.expense) / totalsNow.income) * 100) : 0}%`}
+          value={`${savingsRate}%`}
           icon={Sparkles}
         />
       </div>
@@ -1759,12 +1794,7 @@ function AnalyticsPage({
         <Surface className="savings-card">
           <div className="eyebrow">YOUR SAVINGS RATE</div>
           <div className="savings-number">
-            {totalsNow.income
-              ? Math.round(
-                  ((totalsNow.income - totalsNow.expense) / totalsNow.income) *
-                    100,
-                )
-              : 0}
+            {savingsRate}
             <small>%</small>
           </div>
           <p>
@@ -1775,20 +1805,7 @@ function AnalyticsPage({
             <span>Recommended goal</span>
             <strong>20%</strong>
           </div>
-          <Progress
-            value={
-              totalsNow.income
-                ? Math.max(
-                    20,
-                    Math.round(
-                      ((totalsNow.income - totalsNow.expense) /
-                        totalsNow.income) *
-                        100,
-                    ),
-                  )
-                : 0
-            }
-          />
+          <Progress value={Math.min(savingsRate, 100)} />
         </Surface>
       </div>
     </>
@@ -1820,7 +1837,7 @@ function CalendarPage({
   const dayTransactions = selectedDay
     ? byDay.filter((t) => t.date === selectedDay)
     : [];
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localDateISO();
   return (
     <>
       <PageIntro
@@ -1893,8 +1910,8 @@ function CalendarPage({
                     )}
                     {items.length > 0 && (
                       <div className="calendar-day-total">
-                        <span>{inc > 0 && `+${Math.round(inc)}`}</span>
-                        <span>{out > 0 && `−${Math.round(out)}`}</span>
+                        <span>{inc > 0 && `+${currencySymbol(state.profile.currency)}${Math.round(inc)}`}</span>
+                        <span>{out > 0 && `−${currencySymbol(state.profile.currency)}${Math.round(out)}`}</span>
                       </div>
                     )}
                   </button>
@@ -1991,6 +2008,7 @@ function SettingsPage({
       <input
         type={type}
         value={settings[key]}
+        required={key === "name" || key === "email"}
         onChange={(e) => setSettings({ ...settings, [key]: e.target.value })}
       />
     </label>
@@ -2149,6 +2167,10 @@ function NotificationPage({
   deleteNotification: (id: string) => void;
 }) {
   const unreadCount = state.notifications.filter((n) => !n.read).length;
+  const latestDate = state.notifications.reduce(
+    (latest, n) => (n.date > latest ? n.date : latest),
+    "",
+  );
   return (
     <>
       <PageIntro
@@ -2169,8 +2191,8 @@ function NotificationPage({
         <SectionHeading
           title="Recent activity"
           subtitle={
-            state.notifications.length
-              ? `Last updated ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date())}`
+            latestDate
+              ? `Last activity ${formatDisplayDate(latestDate, state.profile.dateFormat, state.profile.language)}`
               : "No recent activity."
           }
         />
@@ -2258,6 +2280,13 @@ function TransactionDialog({
           description: "",
         },
   });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   return (
     <div
       className="modal-backdrop"
@@ -2287,6 +2316,7 @@ function TransactionDialog({
           <label className="form-field full-field">
             <span>Transaction name</span>
             <input
+              autoFocus
               placeholder="e.g. Weekly groceries"
               {...form.register("title")}
             />
@@ -2355,6 +2385,11 @@ function TransactionDialog({
           <label className="form-field">
             <span>Date</span>
             <input type="date" {...form.register("date")} />
+            {form.formState.errors.date && (
+              <small className="field-error">
+                {form.formState.errors.date.message}
+              </small>
+            )}
           </label>
           <label className="form-field full-field">
             <span>
@@ -2406,6 +2441,13 @@ function BudgetDialog({
     (c) => !budgets.some((b) => b.category === c) || c === editing?.category,
   );
   const noneAvailable = available.length === 0;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   return (
     <div
       className="modal-backdrop"

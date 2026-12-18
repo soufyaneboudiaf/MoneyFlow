@@ -300,11 +300,17 @@ export const formatLongDate = (iso: string, language = "English") =>
     month: "long",
     day: "numeric",
   }).format(new Date(`${iso}T12:00:00`));
-export const money = (amount: number, currency = "USD") =>
-  `${currencySymbol(currency)}${Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const money = (amount: number, currency = "USD") => {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const sign = safeAmount < 0 ? "−" : "";
+  return `${sign}${currencySymbol(currency)}${Math.abs(safeAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+/** Local calendar date as YYYY-MM-DD (never UTC-shifted around midnight). */
+export const localDateISO = (date: Date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 export const currentMonthTransactions = (
   transactions: Transaction[],
-  asOfDate = new Date().toISOString().slice(0, 10),
+  asOfDate = localDateISO(),
 ) => {
   const [currentYear, currentMonth] = asOfDate.split("-").map(Number);
   return transactions.filter((t) => {

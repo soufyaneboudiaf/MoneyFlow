@@ -1,23 +1,35 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "@/components/auth/auth-context";
 import FinanceApp from "@/components/moneyflow/finance-app";
 import AuthPage from "@/components/auth/auth-page";
-import { initialFinanceState } from "@/lib/finance-data";
+import { initialFinanceState, localDateISO } from "@/lib/finance-data";
 import { Loader2 } from "lucide-react";
+
+function LoadingScreen({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 size={28} className="text-primary animate-spin" />
+        <p className="text-sm text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
 
 function AppShell() {
   const { user, isLoading } = useAuth();
+  // Resolved after mount so the local calendar date is used (never UTC) and
+  // the server-rendered shell stays deterministic.
+  const [asOfDate, setAsOfDate] = useState<string | null>(null);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 size={28} className="text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading session…</p>
-        </div>
-      </div>
-    );
+  useEffect(() => {
+    setAsOfDate(localDateISO());
+  }, []);
+
+  if (isLoading || (user && !asOfDate)) {
+    return <LoadingScreen label="Loading session…" />;
   }
 
   if (!user) {
@@ -38,7 +50,7 @@ function AppShell() {
       key={user.id}
       userId={user.id}
       initialState={initialState}
-      asOfDate={new Date().toISOString().slice(0, 10)}
+      asOfDate={asOfDate as string}
     />
   );
 }

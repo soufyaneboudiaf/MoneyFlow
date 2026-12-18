@@ -31,62 +31,126 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Stable, non-reversible user id so a returning user finds their saved data. */
+export const userIdForEmail = (email: string) => {
+  const normalized = email.trim().toLowerCase();
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `u_${(hash >>> 0).toString(16).padStart(8, "0")}`;
+};
+
+const parseStoredUser = (raw: string | null): AuthUser | null => {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) return null;
+    const { id, name, email, avatar, provider } = value as Record<
+      string,
+      unknown
+    >;
+    if (
+      typeof id !== "string" ||
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      !id ||
+      !email
+    ) {
+      return null;
+    }
+    return {
+      id,
+      name,
+      email,
+      ...(typeof avatar === "string" ? { avatar } : {}),
+      ...(provider === "email" || provider === "google" ? { provider } : {}),
+    };
+  } catch {
+    return null;
+  }
+};
+
+const readStoredUser = () => {
+  try {
+    return parseStoredUser(window.localStorage.getItem(AUTH_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+};
+
+const writeStoredUser = (user: AuthUser) => {
+  try {
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+  } catch {
+    // Storage can be unavailable (private mode, quota). The session still works
+    // for this tab; it just won't be remembered after a reload.
+  }
+};
+
+const clearStoredUser = () => {
+  try {
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // Nothing to clean up if storage is unavailable.
+  }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+    const saved = readStoredUser();
     if (saved) {
-      try {
-        setUser(JSON.parse(saved));
-      } catch {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-      }
+      setUser(saved);
+    } else {
+      clearStoredUser();
     }
     setIsLoading(false);
   }, []);
 
   const login = async (email: string, _password: string) => {
     await delay(800);
+    const normalizedEmail = email.trim().toLowerCase();
     const nextUser: AuthUser = {
-      id: `u_${Math.random().toString(36).slice(2)}`,
-      name: email.split("@")[0],
-      email,
+      id: userIdForEmail(normalizedEmail),
+      name: normalizedEmail.split("@")[0],
+      email: normalizedEmail,
       provider: "email",
     };
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+    writeStoredUser(nextUser);
     setUser(nextUser);
   };
 
   const signup = async (name: string, email: string, _password: string) => {
     await delay(800);
+    const normalizedEmail = email.trim().toLowerCase();
     const nextUser: AuthUser = {
-      id: `u_${Math.random().toString(36).slice(2)}`,
-      name,
-      email,
+      id: userIdForEmail(normalizedEmail),
+      name: name.trim(),
+      email: normalizedEmail,
       provider: "email",
     };
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+    writeStoredUser(nextUser);
     setUser(nextUser);
   };
 
   const loginWithGoogle = async () => {
     await delay(1000);
     const nextUser: AuthUser = {
-      id: `u_google_${Math.random().toString(36).slice(2)}`,
+      id: userIdForEmail("user@gmail.com"),
       name: "Google User",
       email: "user@gmail.com",
-      avatar:
-        "https://ui-avatars.com/api/?name=Google+User&background=168763&color=fff",
       provider: "google",
     };
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+    writeStoredUser(nextUser);
     setUser(nextUser);
   };
 
   const logout = () => {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    clearStoredUser();
     setUser(null);
   };
 
