@@ -1,13 +1,13 @@
-'use client'
+"use client";
 
-import { AuthProvider, useAuth } from '@/components/auth/auth-context'
-import FinanceApp from '@/components/moneyflow/finance-app'
-import AuthPage from '@/components/auth/auth-page'
-import { initialFinanceState } from '@/lib/finance-data'
-import { Loader2 } from 'lucide-react'
+import { AuthProvider, useAuth } from "@/components/auth/auth-context";
+import FinanceApp from "@/components/moneyflow/finance-app";
+import AuthPage from "@/components/auth/auth-page";
+import { initialFinanceState } from "@/lib/finance-data";
+import { Loader2 } from "lucide-react";
 
 function AppShell() {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -17,21 +17,36 @@ function AppShell() {
           <p className="text-sm text-muted-foreground">Loading session…</p>
         </div>
       </div>
-    )
+    );
   }
 
   if (!user) {
-    return <AuthPage />
+    return <AuthPage />;
   }
 
   const initialState = {
     ...initialFinanceState,
-    profile: { ...initialFinanceState.profile, name: user.name, email: user.email },
-  }
+    profile: {
+      ...initialFinanceState.profile,
+      name: user.name,
+      email: user.email,
+    },
+  };
 
-  return <FinanceApp key={user.id} userId={user.id} initialState={initialState} asOfDate={new Date().toISOString().slice(0, 10)} />
+  return (
+    <FinanceApp
+      key={user.id}
+      userId={user.id}
+      initialState={initialState}
+      asOfDate={new Date().toISOString().slice(0, 10)}
+    />
+  );
 }
 
 export default function Page() {
-  return <AuthProvider><AppShell /></AuthProvider>
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
 }
